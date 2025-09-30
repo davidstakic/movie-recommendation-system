@@ -1,20 +1,22 @@
 import pandas as pd
-import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
 
-DATA_PATH = "data\ml-100k\\u.data"
-MOVIE_PATH = "data\ml-100k\\u.item"
+df = pd.read_csv("data\ml-100k\\u.data", sep="\t", names=["userId", "movieId", "rating", "timestamp"])
 
-df = pd.read_csv(DATA_PATH, sep="\t", names=["userId", "movieId", "rating", "timestamp"])
+user_id_mapping = {id_: idx for idx, id_ in enumerate(df["userId"].unique())}
+movie_id_mapping = {id_: idx for idx, id_ in enumerate(df["movieId"].unique())}
 
-print("Prvih 5 redova:")
-print(df.head())
+df["userId"] = df["userId"].map(user_id_mapping)
+df["movieId"] = df["movieId"].map(movie_id_mapping)
 
-print("\nBroj korisnika:", df["userId"].nunique())
-print("Broj filmova:", df["movieId"].nunique())
-print("Ukupno ocena:", len(df))
+num_users = df["userId"].nunique()
+num_movies = df["movieId"].nunique()
 
-df["rating"].hist(bins=5)
-plt.xlabel("Ocena")
-plt.ylabel("Broj ocena")
-plt.title("Distribucija ocena u MovieLens 100K")
-plt.show()
+train, temp = train_test_split(df, test_size=0.3, random_state=42)
+val, test = train_test_split(temp, test_size=0.5, random_state=42)
+
+train.to_csv("train.csv", index=False)
+val.to_csv("val.csv", index=False)
+test.to_csv("test.csv", index=False)
+
+# I should add more steps in dataset preprocessing
