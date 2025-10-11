@@ -1,10 +1,12 @@
 import pandas as pd
 from sklearn.model_selection import train_test_split
+import os
 
-df = pd.read_csv("data\ml-100k\\u.data", sep="\t", names=["userId", "movieId", "rating", "timestamp"])
+data_path = os.path.join("data", "ml-100k", "u.data")
+df = pd.read_csv(data_path, sep="\t", names=["userId", "movieId", "rating", "timestamp"])
 
-user_id_mapping = {id_: idx for idx, id_ in enumerate(df["userId"].unique())}
-movie_id_mapping = {id_: idx for idx, id_ in enumerate(df["movieId"].unique())}
+user_id_mapping = {id_: idx for idx, id_ in enumerate(sorted(df["userId"].unique()))}
+movie_id_mapping = {id_: idx for idx, id_ in enumerate(sorted(df["movieId"].unique()))}
 
 df["userId"] = df["userId"].map(user_id_mapping)
 df["movieId"] = df["movieId"].map(movie_id_mapping)
