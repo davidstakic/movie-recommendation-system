@@ -1,57 +1,99 @@
+"""
+evaluation.py
+
+Implements Precision@K and Recall@K evaluation for recommender models.
+Works with both neural models (PyTorch) and simple scoring functions.
+"""
+
 import torch
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 from tqdm import tqdm
 
-def precision_recall_at_k_model(model, train_df, test_df, user_ids, item_ids, k=10, threshold=4.0, device=None, batch_size=1024):
+
+def precision_recall_at_k_model(
+    model,
+    train_df: pd.DataFrame,
+    test_df: pd.DataFrame,
+    user_ids: list[int],
+    item_ids: list[int],
+    k: int = 10,
+    threshold: float = 4.0,
+    device: str | None = None,
+    batch_size: int = 1024
+) -> tuple[float, float]:
     """
-    Vrati (avg_precision_at_k, avg_recall_at_k).
-    - model: PyTorch model, vraća skoru (veća = relevantnija)
-    - train_df/test_df: pandas DataFrame sa kolonama ['userId','movieId','rating']
-    - user_ids: lista svih korisnika koje želiš evaluirati
-    - item_ids: lista svih item id-eva (0..num_items-1)
+    Evaluate a recommendation model using Precision@K and Recall@K.
+
+    Parameters
+    ----------
+    model : torch.nn.Module
+        Trained recommender model that returns a score for (user, item) pairs.
+    train_df : pd.DataFrame
+        Training set with columns ['userId', 'movieId', 'rating'].
+    test_df : pd.DataFrame
+        Test set with the same columns.
+    user_ids : list[int]
+        List of user IDs to evaluate.
+    item_ids : list[int]
+        List of all available movie IDs.
+    k : int, optional
+        Number of top recommendations to consider (default = 10).
+    threshold : float, optional
+        Minimum rating considered as “relevant” (default = 4.0).
+    device : str, optional
+        Device for model evaluation ('cuda' or 'cpu'). Automatically detected if None.
+    batch_size : int, optional
+        Number of items to score per batch for efficiency (default = 1024).
+
+    Returns
+    -------
+    (float, float)
+        Average Precision@K and Recall@K across all evaluated users.
     """
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
     model.eval()
 
-    # ground truth relevant items po testu (rating >= threshold)
-    test_pos = test_df[test_df['rating'] >= threshold].groupby('userId')['movieId'].apply(set).to_dict()
-    train_items = train_df.groupby('userId')['movieId'].apply(set).to_dict()
+    test_pos = (
+        test_df[test_df["rating"] >= threshold]
+        .groupby("userId")["movieId"]
+        .apply(set)
+        .to_dict()
+    )
 
-    precisions = []
-    recalls = []
-
+    train_items = train_df.groupby("userId")["movieId"].apply(set).to_dict()
     all_items = set(item_ids)
 
-    for user in tqdm(user_ids, desc="Precision@K eval"):
-        user_train = train_items.get(user, set())
-        candidate_items = list(all_items - user_train)
+    precisions, recalls = [], []
 
-        # scoreiranje kandidata u batch-ovima
+    for user in tqdm(user_ids, desc="Evaluating Precision@K"):
+        seen_items = train_items.get(user, set())
+        candidate_items = list(all_items - seen_items)
+
         scores = []
         for i in range(0, len(candidate_items), batch_size):
-            batch_items = candidate_items[i:i+batch_size]
-            user_tensor = torch.tensor([user] * len(batch_items), dtype=torch.long).to(device)
-            item_tensor = torch.tensor(batch_items, dtype=torch.long).to(device)
+            batch_items = candidate_items[i:i + batch_size]
+            user_tensor = torch.tensor([user] * len(batch_items), dtype=torch.long, device=device)
+            item_tensor = torch.tensor(batch_items, dtype=torch.long, device=device)
+
             with torch.no_grad():
                 preds = model(user_tensor, item_tensor).cpu().numpy()
+
             scores.extend(zip(batch_items, preds))
 
-        # top-K
         top_k = sorted(scores, key=lambda x: x[1], reverse=True)[:k]
-        top_k_items = set([it for it, _ in top_k])
+        top_k_items = {item for item, _ in top_k}
 
-        relevant = test_pos.get(user, set())
-        if len(relevant) == 0:
-            # Ne računamo korisnike bez relevantnih test stavki (ili računamo sa recall=0)
+        relevant_items = test_pos.get(user, set())
+        if not relevant_items:
             continue
 
-        hits = len(top_k_items & relevant)
+        hits = len(top_k_items & relevant_items)
         precisions.append(hits / k)
-        recalls.append(hits / len(relevant))
+        recalls.append(hits / len(relevant_items))
 
-    avg_prec = np.mean(precisions) if len(precisions) > 0 else 0.0
-    avg_recall = np.mean(recalls) if len(recalls) > 0 else 0.0
-    return avg_prec, avg_recall
+    avg_precision = np.mean(precisions) if precisions else 0.0
+    avg_recall = np.mean(recalls) if recalls else 0.0
+
+    return avg_precision, avg_recall
