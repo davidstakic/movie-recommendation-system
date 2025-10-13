@@ -1,8 +1,7 @@
 """
 preprocess.py
-----------------
+---------------
 Data preprocessing module for the MovieLens 100K recommendation system project.
-
 This script:
   - Loads the raw MovieLens 100K data
   - Maps user/movie IDs to consecutive indices
@@ -19,12 +18,14 @@ from sklearn.model_selection import train_test_split
 
 
 def prepare_data():
+
     """
     Loads, cleans, splits, and saves the MovieLens 100K dataset.
 
     Returns:
         tuple: (num_users, num_movies)
     """
+    
     data_path = os.path.join("data", "ml-100k", "u.data")
     processed_dir = "processed"
 
@@ -34,7 +35,7 @@ def prepare_data():
             meta = json.load(f)
         return meta["num_users"], meta["num_movies"]
 
-    print("◌ Starting preprocessing of MovieLens 100K dataset")
+    print("Starting preprocessing of MovieLens 100K dataset...")
 
     df = pd.read_csv(data_path, sep="\t", names=["userId", "movieId", "rating", "timestamp"])
 
