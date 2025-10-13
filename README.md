@@ -31,8 +31,8 @@ It includes both **Neural Collaborative Filtering (NCF)** for deep learning-base
 
 1. Clone the repository:
 ```bash
-git clone <your-repo-url>
-cd <your-project-folder>
+git clone https://github.com/davidstakic/movie-recommendation-system.git
+cd movie-recommendation-system
 ```
 2. (Optional but recommended) Create a virtual environment:
 ```bash
