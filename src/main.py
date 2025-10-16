@@ -23,6 +23,8 @@ def get_top_k_recommendations(model, user_id, all_movie_ids, rated_movies, devic
     with torch.no_grad():
         preds = model(user_tensor, movie_tensor).cpu().numpy()
 
+    preds = preds * 4.0 + 1.0
+
     preds_df = pd.DataFrame({
         "movie_id": all_movie_ids,
         "pred_rating": preds
